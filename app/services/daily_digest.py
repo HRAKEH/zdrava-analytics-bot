@@ -23,5 +23,5 @@ def compact_daily_digest(day: date, stats: Iterable, spending: Mapping, labels: 
         delayed |= bool(getattr(stat, "data_lag_seconds", None) and stat.data_lag_seconds > 0)
     if delayed:
         lines.append("⚠️ Метрика сообщает о задержке обновления.")
-    lines.append("ℹ️ Цель Ozon ≠ заказ; расходы внесены вручную.")
+    lines.append("ℹ️ Цель Ozon — достижения в визитах с просмотром страницы, не переходы именно с неё. Один визит может учитываться у нескольких товаров; не суммируйте. Цель ≠ заказ; расходы вручную.")
     return "\n".join(lines)

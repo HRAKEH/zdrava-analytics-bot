@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 from app.storage import JsonStore, DataIntegrityError
 
-PRODUCTS = ("mikozacid", "hot_ice")
+from app.products import PRODUCTS
 PREF_TYPES = {
     "daily_enabled": bool, "daily_time": str,
     "backup_enabled": bool, "backup_time": str,

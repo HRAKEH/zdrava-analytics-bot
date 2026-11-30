@@ -16,7 +16,7 @@ from app.services.metrika import LANDINGS
 from app.services.reporting import period, format_money
 from app.storage import DataIntegrityError
 
-LABELS = {"mikozacid": "🧴 Микозацид", "hot_ice": "🔥 Горячий лёд"}
+from app.products import LABELS
 SETTINGS_LABELS = {
     "daily_time": "Время ежедневной сводки",
     "backup_time": "Время создания архива",
@@ -54,8 +54,7 @@ def settings_kb(p: dict) -> InlineKeyboardMarkup:
 
 DIRECT_MENU = kb(
     (("📋 Все кампании", "direct:campaigns"),),
-    (("🧴 Для Микозацида", "direct:product:mikozacid:0"),),
-    (("🔥 Для Горячего льда", "direct:product:hot_ice:0"),),
+    *(((label, f"direct:product:{product}:0"),) for product, label in LABELS.items()),
     (("💸 Расходы · 7 дней", "direct:stat:week"),
      ("💸 30 дней", "direct:stat:month")),
     (("✅ Проверить подключение", "direct:check"),),
@@ -114,7 +113,7 @@ def register_manager_handlers(router: Router, service) -> None:
 
     async def direct_report(key: str) -> str:
         mapping = service.assignments.get()
-        ids = set(mapping["mikozacid"]) | set(mapping["hot_ice"])
+        ids = {cid for selected in mapping.values() for cid in selected}
         if not ids:
             return "Сначала назначьте рекламные кампании товарам кнопками выше."
         campaigns = {c.id: c for c in await service.direct.campaigns()}
@@ -154,7 +153,7 @@ def register_manager_handlers(router: Router, service) -> None:
     async def direct_cmd(message: Message, state: FSMContext):
         if not owner(message.from_user): return
         await state.clear()
-        await message.answer("📣 Яндекс Директ\nСписок кампаний и расходы по двум товарам.",
+        await message.answer("📣 Яндекс Директ\nСписок кампаний и расходы по четырём товарам.",
                              reply_markup=DIRECT_MENU)
 
 
@@ -164,8 +163,7 @@ def register_manager_handlers(router: Router, service) -> None:
         await state.clear()
         await message.answer("🗑 Удаление ошибочной записи расхода\nВыберите товар:",
             reply_markup=kb(
-                (("🧴 Микозацид", "spend_remove:choose:mikozacid"),),
-                (("🔥 Горячий лёд", "spend_remove:choose:hot_ice"),),
+                *(((label, f"spend_remove:choose:{product}"),) for product, label in LABELS.items()),
                 (("✖️ Отмена", "spend_remove:cancel"),),
             ))
 
@@ -181,8 +179,7 @@ def register_manager_handlers(router: Router, service) -> None:
             if action[1] == "start":
                 await query.message.answer("🗑 Какой товар?",
                     reply_markup=kb(
-                        (("🧴 Микозацид", "spend_remove:choose:mikozacid"),),
-                        (("🔥 Горячий лёд", "spend_remove:choose:hot_ice"),),
+                        *(((label, f"spend_remove:choose:{product}"),) for product, label in LABELS.items()),
                         (("✖️ Отмена", "spend_remove:cancel"),),
                     ))
             else:

@@ -8,10 +8,7 @@ from typing import Any
 import httpx
 
 BASE_URL = "https://api-metrika.yandex.net/stat/v1/data"
-LANDINGS = {
-    "mikozacid": ("Микозацид", "zdrava.top/mikozacid/"),
-    "hot_ice": ("Горячий лёд", "zdrava.top/hot-ice/"),
-}
+from app.products import LANDINGS
 
 
 class MetrikaError(RuntimeError):

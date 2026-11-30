@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import tempfile
 from typing import Any
+from app.products import PRODUCTS
 
 
 class DataIntegrityError(ValueError):
@@ -117,7 +118,7 @@ class JsonStore:
 
     def delete_spend(self, product: str, day: str) -> bool:
         """Delete an existing manual entry, never replace it with fake zero."""
-        if product not in ("mikozacid", "hot_ice") or date.fromisoformat(day).isoformat() != day:
+        if product not in PRODUCTS or date.fromisoformat(day).isoformat() != day:
             raise ValueError("Invalid product or date")
         data = self._spend_data()
         if day not in data.get(product, {}):

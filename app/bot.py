@@ -14,6 +14,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from app.config import Config
+from app.products import LABELS
 from app.services.metrika import LANDINGS, MetrikaClient, MetrikaError
 from app.services.reporting import display_ranked, display_summary, period, spend_text, format_money
 from app.services.search_console import SearchConsoleClient, SearchConsoleError
@@ -70,8 +71,7 @@ BACKUPS = keyboard(
     (("⬅️ В систему", "nav:system"),),
 )
 SPEND_PRODUCTS = keyboard(
-    (("🧴 Микозацид", "spend:product:mikozacid"),),
-    (("🔥 Горячий лёд", "spend:product:hot_ice"),),
+    *(((label, f"spend:product:{product}"),) for product, label in LABELS.items()),
     (("⬅️ К рекламе", "nav:ads"),),
 )
 SPEND_DATES = keyboard(
@@ -85,7 +85,7 @@ SECTIONS = {
     "home": ("ЗДРАВА | Аналитика\nВыберите раздел:", HOME),
     "traffic": ("📊 Трафик\nПосещения, периоды, источники и UTM:", TRAFFIC),
     "ads": ("📣 Реклама\nЯндекс Директ, ручные расходы и переходы:", ADS),
-    "seo": ("🔎 SEO / Google\nПоисковая статистика двух лендингов:", SEO),
+    "seo": ("🔎 SEO / Google\nПоисковая статистика четырёх лендингов:", SEO),
     "system": ("⚙️ Система\nПодключения и диагностика:", SYSTEM),
     "backups": ("🗄 Резервные копии\nАрхивы JSON в /app/data/backups:", BACKUPS),
 }
@@ -194,7 +194,7 @@ class AnalyticsBot:
                 lines.append(f"{label}: нет внесённых расходов, сумма неизвестна")
         if all(item.complete for item in coverage.values()):
             total = sum((item.recorded_amount for item in coverage.values()), Decimal("0.00"))
-            lines += [f"Итого по двум товарам: {total:,.2f} ₽", ""]
+            lines += [f"Итого по всем товарам: {total:,.2f} ₽", ""]
         else:
             lines += ["Общий итог не рассчитывается: есть дни без введённых расходов.", ""]
         lines.append("Ручные записи без привязки к UTM, не данные рекламного API. Ноль учитывается только когда внесён явно.")
@@ -297,10 +297,10 @@ class AnalyticsBot:
     async def set_spend(self, text: str) -> str:
         parts = text.strip().split()
         if len(parts) != 4:
-            return "Формат: /spend mikozacid 2026-11-08 1200.50\nТовары: mikozacid, hot_ice. Команда заменяет сумму за дату."
+            return "Формат: /spend mikozacid 2026-11-08 1200.50\nТовары: mikozacid, hot_ice, micolamisil, rusvita_orto. Команда заменяет сумму за дату."
         _, product, day, amount_raw = parts
         if product not in LANDINGS:
-            return "Неизвестный товар. Допустимо: mikozacid или hot_ice."
+            return "Неизвестный товар. Допустимо: mikozacid, hot_ice, micolamisil, rusvita_orto."
         try:
             parsed_day = date.fromisoformat(day)
             amount = money_amount(amount_raw)
@@ -337,8 +337,22 @@ def section_for_action(action: str) -> InlineKeyboardMarkup:
     return SYSTEM
 
 
+def private_message(message: Message) -> bool:
+    return bool(message.from_user and message.chat.type == "private"
+                and message.chat.id == message.from_user.id)
+
+
+def private_callback(query: CallbackQuery) -> bool:
+    return (isinstance(query.message, Message) and query.message.chat.type == "private"
+            and query.message.chat.id == query.from_user.id)
+
+
 def build_dispatcher(service: AnalyticsBot) -> Dispatcher:
     router = Router()
+    # Reports, settings, and database archives must never be sent into groups.
+    # Apply the guard to every route, including manager/backup callbacks.
+    router.message.filter(private_message)
+    router.callback_query.filter(private_callback)
     dp = Dispatcher()
 
     def user_allowed(user) -> bool:
@@ -451,7 +465,7 @@ def build_dispatcher(service: AnalyticsBot) -> Dispatcher:
         elif action == "spend:start":
             await state.clear()
             await query.message.edit_text("💰 Выберите товар, для которого вносите расход:", reply_markup=SPEND_PRODUCTS)
-        elif action in {"spend:product:mikozacid", "spend:product:hot_ice"}:
+        elif action.startswith("spend:product:") and action.removeprefix("spend:product:") in LANDINGS:
             product = action.removeprefix("spend:product:")
             await state.clear()
             await state.update_data(product=product)
@@ -508,12 +522,11 @@ def build_dispatcher(service: AnalyticsBot) -> Dispatcher:
             await message.answer("⚠️ Нужна сумма 0–100000000 с точностью до копейки, например 550,50. Значения с 3+ знаками не округляются.", reply_markup=SPEND_CANCEL)
 
     register_manager_handlers(router, service)
+    register_backup_handlers(router, service, BACKUPS)
 
     @router.message()
     async def fallback(message: Message) -> None:
         if user_allowed(message.from_user):
             await message.answer("Выберите нужный раздел кнопкой:", reply_markup=HOME)
-
-    register_backup_handlers(router, service, BACKUPS)
     dp.include_router(router)
     return dp
