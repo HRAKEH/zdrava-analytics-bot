@@ -16,6 +16,8 @@ def test_summary_does_not_invent_complete_spend_or_orders():
     assert '500.00 ₽' in text
     assert 'нет введённых данных (это не 0 ₽)' in text
     assert '≠ заказы' in text
+    assert 'не суммируйте' in text.lower()
+    assert 'несколько страниц' in text
 
 
 def test_partial_spend_does_not_claim_total():

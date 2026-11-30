@@ -21,3 +21,6 @@ def test_short_daily_report_keeps_missing_and_partials_explicit():
     assert "Ozon (цель): 0" in text
     assert "нет данных" in text and "512.50 ₽" in text
     assert "задержке" in text and len(text) < 500
+    assert "не переходы именно с неё" in text
+    assert "не суммируйте" in text
+    assert "Цель ≠ заказ" in text
