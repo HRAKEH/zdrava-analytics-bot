@@ -11,6 +11,7 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import quote
 import httpx
+from app.products import PATHS
 
 SCOPES = ["https://www.googleapis.com/auth/webmasters.readonly"]
 
@@ -177,7 +178,7 @@ class SearchConsoleClient:
     async def by_landing(self, begin: date, end: date, path: str) -> SearchStats:
         if not self.connected:
             raise SearchConsoleError("Search Console не подключён")
-        if path not in ("/mikozacid/", "/hot-ice/"):
+        if path not in PATHS:
             raise ValueError("Unknown landing")
         token = await asyncio.to_thread(self._access_token)
         url = ("https://www.googleapis.com/webmasters/v3/sites/" +
