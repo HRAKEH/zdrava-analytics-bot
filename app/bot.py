@@ -337,8 +337,22 @@ def section_for_action(action: str) -> InlineKeyboardMarkup:
     return SYSTEM
 
 
+def private_message(message: Message) -> bool:
+    return bool(message.from_user and message.chat.type == "private"
+                and message.chat.id == message.from_user.id)
+
+
+def private_callback(query: CallbackQuery) -> bool:
+    return (isinstance(query.message, Message) and query.message.chat.type == "private"
+            and query.message.chat.id == query.from_user.id)
+
+
 def build_dispatcher(service: AnalyticsBot) -> Dispatcher:
     router = Router()
+    # Reports, settings, and database archives must never be sent into groups.
+    # Apply the guard to every route, including manager/backup callbacks.
+    router.message.filter(private_message)
+    router.callback_query.filter(private_callback)
     dp = Dispatcher()
 
     def user_allowed(user) -> bool:
@@ -508,12 +522,11 @@ def build_dispatcher(service: AnalyticsBot) -> Dispatcher:
             await message.answer("⚠️ Нужна сумма 0–100000000 с точностью до копейки, например 550,50. Значения с 3+ знаками не округляются.", reply_markup=SPEND_CANCEL)
 
     register_manager_handlers(router, service)
+    register_backup_handlers(router, service, BACKUPS)
 
     @router.message()
     async def fallback(message: Message) -> None:
         if user_allowed(message.from_user):
             await message.answer("Выберите нужный раздел кнопкой:", reply_markup=HOME)
-
-    register_backup_handlers(router, service, BACKUPS)
     dp.include_router(router)
     return dp
